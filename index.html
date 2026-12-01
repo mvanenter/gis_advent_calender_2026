@@ -409,6 +409,7 @@
         </span>
       </div>
 
+      <button type="button" id="todayDoor" class="px-3 py-2 rounded-xl bg-emerald-800 text-white font-semibold">Open today’s door</button>
       <!-- 4x6 Advent Calendar Grid -->
       <div id="calendarGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-3">
         <!-- Populated dynamically via JS -->
@@ -506,7 +507,7 @@
               </button>
             </div>
             <p id="detailTip" class="text-xs sm:text-sm text-slate-300 font-mono-geo leading-relaxed">
-              Always filter out exact (0, 0) null-island geometries before running spatial joins or centroid aggregations on geocoded tables.
+              Flag records at (0, 0) and check the source before including them in your analysis.
             </p>
           </div>
         </div>
@@ -555,7 +556,7 @@
         zoom: 5,
         overlayType: "crosshair",
         description: "Located where the Prime Meridian intersects the Equator, Null Island is marked by the Soul weather buoy. In GIS databases, unvalidated or geocoding-failed records with (0, 0) coordinates accidentally pile up here—making it the world's most visited imaginary landmass by spatial analysts.",
-        tip: "Always filter out exact (0, 0) geometries before running spatial joins or centroid aggregations on geocoded tables."
+        tip: "Flag records at (0, 0) and check the source before including them in your analysis."
       },
       {
         day: 2,
@@ -1223,14 +1224,18 @@
       document.getElementById("activeCategoryBadge").textContent = dayObj.category;
       document.getElementById("cursorCoords").textContent = formatted;
 
-      // Update prev/next button states
-      document.getElementById("prevDayBtn").disabled = dayNum <= 1;
-      document.getElementById("prevDayBtn").classList.toggle("opacity-40", dayNum <= 1);
-      document.getElementById("nextDayBtn").disabled = dayNum >= 24;
-      document.getElementById("nextDayBtn").classList.toggle("opacity-40", dayNum >= 24);
-
+      updateNavigation();
       renderCalendarGrid();
       updateMapForDay(dayObj, animateMap);
+    }
+
+    function updateNavigation() {
+      const nextLocked = activeDay >= 24 || !isDayUnlocked(activeDay + 1);
+      document.getElementById("prevDayBtn").disabled = activeDay <= 1;
+      document.getElementById("prevDayBtn").classList.toggle("opacity-40", activeDay <= 1);
+      document.getElementById("nextDayBtn").disabled = nextLocked;
+      document.getElementById("nextDayBtn").classList.toggle("opacity-40", nextLocked);
+
     }
 
     function updateDateHeaderUI() {
@@ -1240,12 +1245,17 @@
       const label = document.getElementById("dateStatusLabel");
       const badge = document.getElementById("modeBadge");
 
+      updateNavigation();
+      const duringAdvent = now.getFullYear() === CALENDAR_YEAR && now.getMonth() === 11 && now.getDate() <= 24;
+      document.getElementById("todayDoor").textContent = duringAdvent ? "Open today’s door" : "Open latest door";
       if (unlockAll) {
         label.textContent = `${dateStr} • All 24 Days Unlocked`;
         badge.textContent = "PREVIEW: ALL OPEN";
         badge.className = "text-[11px] font-mono-geo px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";
       } else {
-        label.textContent = `${dateStr} • Days 1–${maxNatural} Unlocked`;
+        const openDays = maxNatural === 1 ? "Day 1 is open" : `Days 1–${maxNatural} are open`;
+        const next = maxNatural < 24 ? ` · Day ${maxNatural + 1} opens ${duringAdvent ? "tomorrow" : "2 December"}` : "";
+        label.textContent = openDays + next;
         badge.textContent = "DATE LOCK: ACTIVE";
         badge.className = "text-[11px] font-mono-geo px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20";
       }
@@ -1309,10 +1319,13 @@
         });
       });
 
+      document.getElementById("todayDoor").addEventListener("click", () => selectDay(getNaturalMaxDay()));
+
       // Unlock All toggle
       const unlockToggle = document.getElementById("unlockAllToggle");
       if (unlockToggle) unlockToggle.addEventListener("change", (e) => {
         unlockAll = e.target.checked;
+        if (!isDayUnlocked(activeDay)) selectDay(getNaturalMaxDay());
         updateDateHeaderUI();
         renderCalendarGrid();
         if (unlockAll) {
@@ -1382,7 +1395,7 @@
         initMap();
         updateDateHeaderUI();
         updateProgressUI();
-        selectDay(1, false);
+        selectDay(getNaturalMaxDay(), false);
       });
     });
   </script>
@@ -1391,6 +1404,7 @@
     <div class="max-w-[1440px] mx-auto px-4 sm:px-6 text-center">
       <p class="font-christmas text-lg text-amber-300">Merry Christmas from the GIS community! 🎄⭐🎁</p>
       <p class="text-xs text-emerald-200/60 mt-1">Open a new door each day in December — explore the world one map at a time.</p>
+      <a href="https://github.com/mvanenter" class="inline-block mt-2 text-sm text-emerald-200 underline">Created by Melanie van Enter · GIS &amp; Cartography</a>
       <div class="flex justify-center gap-4 mt-2 text-2xl select-none">
         <span>🦌</span><span>🎅</span><span>⛄</span><span>🎄</span><span>🎁</span><span>🦌</span>
       </div>
