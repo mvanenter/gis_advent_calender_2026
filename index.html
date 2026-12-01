@@ -804,6 +804,16 @@
           { url: "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", sub: "abc", attr: osmAttr + ' &copy; OSM France' },
           { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", sub: "", attr: "Tiles &copy; Esri" }
         ];
+        // Paste your MapTiler key between the quotes. Leave empty to use the free OSM servers only.
+        // Tip: restrict the key to your github.io address in the MapTiler dashboard.
+        const MAPTILER_KEY = "";
+        if (MAPTILER_KEY) {
+          tileChain.unshift({
+            url: "https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=" + MAPTILER_KEY,
+            sub: "",
+            attr: '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          });
+        }
         function makeStreetLayer(extra) {
           let idx = 0, errors = 0, loaded = false;
           const layer = L.tileLayer(tileChain[0].url, Object.assign({
