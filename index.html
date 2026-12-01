@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>GIS & Cartography Advent Calendar</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Leaflet CSS (Primary + Fallback) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css';" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #070b14;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    .font-mono-geo {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Subtle topographic grid background */
+    .topo-bg {
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.08), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(245, 158, 11, 0.07), transparent 45%),
+        linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Door card hover & active states */
+    .door-card {
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .door-card:hover {
+      transform: translateY(-2px);
+    }
+    .door-active {
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.5), 0 8px 24px -4px rgba(245, 158, 11, 0.22);
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98)) !important;
+    }
+    /* Pulsing survey marker for Leaflet */
+    .survey-pin {
+      position: relative;
+      width: 24px;
+      height: 24px;
+    }
+    .survey-pin-core {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      background: #f59e0b;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
+    }
+    .survey-pin-ring {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      border: 2px solid #38bdf8;
+      animation: pulseRing 2s infinite ease-out;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.6); opacity: 1; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    /* Leaflet dark control overrides */
+    .leaflet-container {
+      background: #0b1120;
+      font-family: 'Inter', sans-serif;
+    }
+    .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.85) !important;
+      color: #94a3b8 !important;
+      font-size: 10px !important;
+      border-top-left-radius: 6px;
+    }
+    .leaflet-control-attribution a {
+      color: #38bdf8 !important;
+    }
+    .leaflet-control-zoom a {
+      background-color: #0f172a !important;
+      color: #e2e8f0 !important;
+      border-color: #334155 !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #1e293b !important;
+      color: #38bdf8 !important;
+    }
+    /* Dark basemap built from standard OSM tiles */
+    .osm-dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
+  </style>
+</head>
+<body class="topo-bg min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation & Telemetry Header -->
+  <header class="border-b border-slate-800/90 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-amber-500/20 border border-sky-500/30 flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+              GIS &amp; Cartography <span class="text-sky-400">Advent Calendar</span>
+            </h1>
+            <span class="text-[10px] font-mono-geo uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              24 Spatial Wonders
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            Explore landmarks, projections &amp; geospatial history every day in December
+          </p>
+        </div>
+      </div>
+
+      <!-- Live Telemetry & Controls -->
+      <div class="flex items-center gap-2 sm:gap-4 flex-wrap">
+        <!-- Live Cursor Coordinates -->
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs font-mono-geo">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-slate-400">CURSOR:</span>
+          <span id="cursorCoords" class="text-sky-300">0.0000° N, 0.0000° E</span>
+          <span class="text-slate-600">|</span>
+          <span class="text-amber-300">EPSG:4326</span>
+        </div>
+
+        <!-- Progress Pill -->
+        <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800">
+          <span class="text-xs text-slate-400">DISCOVERED:</span>
+          <span id="progressText" class="text-xs font-mono-geo font-semibold text-emerald-400">0/24</span>
+          <div class="w-16 sm:w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Unlock All / Preview Mode Toggle -->
+        <label class="flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition select-none">
+          <input type="checkbox" id="unlockAllToggle" class="sr-only peer" />
+          <div class="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-4 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-amber-500"></div>
+          <span class="text-xs font-medium text-slate-300 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+            </svg>
+            Unlock All
+          </span>
+        </label>
+
+        <!-- Reset Progress Button -->
+        <button id="resetProgressBtn" title="Reset Discovered Days" class="p-2 rounded-lg bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200 transition">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900/95 border border-amber-500/40 shadow-2xl backdrop-blur-md text-xs sm:text-sm text-slate-100">
+      <span id="toastIcon" class="text-amber-400">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </span>
+      <span id="toastMessage">Day locked until December!</span>
+    </div>
+  </div>
+
+  <!-- Main Workspace Split Layout -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+    <!-- Left Column: 24-Day Advent Grid (5 cols on lg) -->
+    <section class="lg:col-span-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span id="dateStatusLabel">Loading calendar date...</span>
+        </div>
+        <span id="modeBadge" class="text-[11px] font-mono-geo px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20">
+          DATE LOCK: ACTIVE
+        </span>
+      </div>
+
+      <!-- 4x6 Advent Calendar Grid -->
+      <div id="calendarGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <!-- Legend Footer -->
+      <div class="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-1">
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-slate-700 border border-slate-600"></span> Locked</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-sky-500/30 border border-sky-400"></span> Available</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-amber-500/30 border border-amber-400"></span> Active</span>
+        </div>
+        <span class="font-mono-geo text-slate-500">DATUM: WGS 84</span>
+      </div>
+    </section>
+
+    <!-- Right Column: Interactive Map & GIS Insight Inspector (7 cols on lg) -->
+    <section class="lg:col-span-7 flex flex-col rounded-2xl bg-slate-900/80 border border-slate-800/90 shadow-2xl overflow-hidden backdrop-blur-sm">
+      
+      <!-- Interactive Map Container -->
+      <div class="relative w-full h-[320px] sm:h-[380px] bg-slate-950 border-b border-slate-800">
+        <div id="map" class="w-full h-full z-10"></div>
+
+        <!-- Basemap Switcher Floating Control -->
+        <div class="absolute top-3 right-3 z-20 flex items-center gap-1 p-1 rounded-xl bg-slate-950/90 border border-slate-800 backdrop-blur-md shadow-lg">
+          <button data-basemap="osm" class="basemap-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 transition">
+            OpenStreetMap
+          </button>
+          <button data-basemap="dark" class="basemap-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">
+            Dark
+          </button>
+          <button data-basemap="satellite" class="basemap-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">
+            Satellite
+          </button>
+        </div>
+
+        <!-- Floating Coordinate & Layer Pill -->
+        <div class="absolute bottom-3 left-3 z-20 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 backdrop-blur-md shadow-lg text-xs font-mono-geo">
+          <span class="text-amber-400">📍</span>
+          <span id="activeCoordsBadge" class="text-slate-200">0.0000° N, 0.0000° E</span>
+          <span class="text-slate-600 hidden sm:inline">|</span>
+          <span id="activeCategoryBadge" class="text-sky-400 hidden sm:inline">Geodesy &amp; Datums</span>
+        </div>
+      </div>
+
+      <!-- Selected Day Geospatial Story & Technical Details -->
+      <div class="p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span id="detailDayBadge" class="px-2.5 py-0.5 rounded-md text-xs font-mono-geo font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                DAY 01
+              </span>
+              <span id="detailCategory" class="px-2.5 py-0.5 rounded-md text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/25">
+                Datums &amp; Coordinate Systems
+              </span>
+            </div>
+            <h2 id="detailTitle" class="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Null Island (0°N, 0°E)
+            </h2>
+          </div>
+
+          <div class="flex items-center gap-1.5 text-xs text-slate-400 font-mono-geo">
+            <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span id="detailLocation">Gulf of Guinea, Atlantic Ocean</span>
+          </div>
+        </div>
+
+        <!-- Narrative Description -->
+        <p id="detailDescription" class="text-sm sm:text-[15px] leading-relaxed text-slate-300">
+          Located where the Prime Meridian intersects the Equator, Null Island is marked by the Soul weather buoy. In GIS databases, unvalidated or geocoding-failed records with (0, 0) coordinates accidentally pile up here—making it the world's most visited imaginary landmass by spatial analysts.
+        </p>
+
+        <!-- GIS Pro Tip / Technical Callout Box -->
+        <div class="p-4 rounded-xl bg-slate-950/90 border border-sky-500/25 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0 mt-0.5 text-sky-400">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-mono-geo font-semibold uppercase tracking-wider text-sky-400">
+                GIS Field Note &amp; Pro Tip
+              </span>
+              <button id="copyCoordsBtn" class="text-[11px] font-mono-geo text-slate-400 hover:text-amber-300 transition flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                </svg>
+                Copy Coords
+              </button>
+            </div>
+            <p id="detailTip" class="text-xs sm:text-sm text-slate-300 font-mono-geo leading-relaxed">
+              Always filter out exact (0, 0) null-island geometries before running spatial joins or centroid aggregations on geocoded tables.
+            </p>
+          </div>
+        </div>
+
+        <!-- Bottom Navigation Controls -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+          <button id="prevDayBtn" class="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            Previous Day
+          </button>
+
+          <button id="recenterMapBtn" class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-medium text-sky-300 flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+            </svg>
+            Re-Center Map
+          </button>
+
+          <button id="nextDayBtn" class="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+            Next Day
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 24-DAY GIS & CARTOGRAPHY DATASET
+    // =========================================================================
+    const GIS_DAYS = [
+      {
+        day: 1,
+        title: "Null Island (0°N, 0°E)",
+        category: "Datums & Coordinate Systems",
+        location: "Gulf of Guinea, Atlantic Ocean",
+        lat: 0.0,
+        lng: 0.0,
+        zoom: 5,
+        overlayType: "crosshair",
+        description: "Located where the Prime Meridian intersects the Equator, Null Island is marked by the Soul weather buoy. In GIS databases, unvalidated or geocoding-failed records with (0, 0) coordinates accidentally pile up here—making it the world's most visited imaginary landmass by spatial analysts.",
+        tip: "Always filter out exact (0, 0) geometries before running spatial joins or centroid aggregations on geocoded tables."
+      },
+      {
+        day: 2,
+        title: "John Snow's 1854 Cholera Map",
+        category: "Spatial Epidemiology & Voronoi",
+        location: "Soho, London, United Kingdom",
+        lat: 51.5133,
+        lng: -0.1366,
+        zoom: 16,
+        overlayType: "buffer",
+        radius: 220,
+        description: "During London's 1854 cholera outbreak, physician Dr. John Snow plotted mortality cases as stacked bars on a street map alongside water pumps. By constructing a Voronoi polygon around the Broad Street pump, he proved cholera was waterborne—birthing modern spatial epidemiology and GIS cluster analysis.",
+        tip: "Generate Voronoi (Thiessen) polygons in QGIS via Vector > Geometry Tools > Voronoi Polygons to determine nearest-facility catchment zones."
+      },
+      {
+        day: 3,
+        title: "The Prime Meridian at Greenwich",
+        category: "Geodesy & Reference Frames",
+        location: "Royal Observatory, Greenwich, UK",
+        lat: 51.4779,
+        lng: -0.0015,
+        zoom: 16,
+        overlayType: "meridian",
+        description: "Adopted internationally in 1884, the Airy Transit Circle defined 0° longitude. Interestingly, modern GPS receivers read ~102.5 meters east of the historic brass line because WGS 84 uses a geocentric zero-meridian aligned with Earth's center of mass rather than local astronomical plumb lines.",
+        tip: "A 100-meter shift is the classic signature of a datum mismatch (e.g., OSGB36 vs. WGS 84) when no datum transformation is applied."
+      },
+      {
+        day: 4,
+        title: "The Four Corners Monument",
+        category: "Topology & Administrative Boundaries",
+        location: "AZ / CO / NM / UT Border, USA",
+        lat: 36.9990,
+        lng: -109.0452,
+        zoom: 14,
+        overlayType: "crosshair",
+        description: "The only point in the United States where four states meet at a single quadripoint. Originally surveyed in 1868 with astronomical instruments, the granite marker sits ~550 meters east of the intended 109°W meridian—yet the U.S. Supreme Court ruled the physical monument legally defines the boundary.",
+        tip: "Use topological rules like 'Must Not Overlap' and 'Must Not Have Gaps' when digitizing adjacent polygon boundaries."
+      },
+      {
+        day: 5,
+        title: "Great Barrier Reef Multispectral Mapping",
+        category: "Remote Sensing & Bathymetry",
+        location: "Queensland Coast, Australia",
+        lat: -18.2871,
+        lng: 147.6992,
+        zoom: 9,
+        overlayType: "buffer",
+        radius: 18000,
+        description: "Coastal blue bands (433–453 nm) on Sentinel-2 and Landsat satellites penetrate clear tropical water up to 30 meters deep. Analysts use Satellite-Derived Bathymetry (SDB) band ratios to map coral reef habitats and monitor bleaching events across thousands of square kilometers.",
+        tip: "Log-transform the ratio of Blue (Band 2) to Green (Band 3) reflectance in Sentinel-2 imagery to estimate shallow water depth."
+      },
+      {
+        day: 6,
+        title: "Mount Chimborazo: Furthest from Earth's Core",
+        category: "Ellipsoids & Geoids",
+        location: "Andes Mountains, Ecuador",
+        lat: -1.4693,
+        lng: -78.8169,
+        zoom: 11,
+        overlayType: "buffer",
+        radius: 5000,
+        description: "While Mount Everest has the highest elevation above sea level (geoid), Chimborazo's peak is the farthest point on Earth's surface from the planet's center—by over 2,100 meters! Earth's rotation creates a ~21 km equatorial bulge modeled by reference ellipsoids like GRS 80.",
+        tip: "Orthometric height (H, above geoid) + Geoid undulation (N) = Ellipsoidal height (h, measured directly by GNSS)."
+      },
+      {
+        day: 7,
+        title: "Baarle-Hertog & Baarle-Nassau Enclaves",
+        category: "Multipolygons & Complex Topology",
+        location: "Belgium / Netherlands Border",
+        lat: 51.4414,
+        lng: 4.9317,
+        zoom: 15,
+        overlayType: "buffer",
+        radius: 400,
+        description: "This town contains 22 Belgian exclaves inside the Netherlands, some containing Dutch counter-exclaves inside them! White crosses on sidewalks mark international borders cutting right through living rooms and cafes—an iconic stress test for OGC Simple Features MultiPolygon geometry.",
+        tip: "Always validate complex enclave polygons with ST_IsValid() in PostGIS to ensure interior rings are oriented counter-clockwise."
+      },
+      {
+        day: 8,
+        title: "Kerguelen Islands: The Desolation Archipelago",
+        category: "Map Projections & Distortion",
+        location: "Southern Indian Ocean",
+        lat: -49.3500,
+        lng: 69.3333,
+        zoom: 8,
+        overlayType: "buffer",
+        radius: 25000,
+        description: "Over 3,300 km from the nearest populated land, Kerguelen sits near 50°S latitude. On a standard Web Mercator (EPSG:3857) map, features at 50° latitude are stretched by ~1.55x in linear scale and ~2.4x in area compared to the Equator.",
+        tip: "Never calculate geodesic area or distance directly in EPSG:3857; reproject to an Equal-Area projection or use ellipsoidal math."
+      },
+      {
+        day: 9,
+        title: "Grand Canyon Digital Elevation Model",
+        category: "Terrain Analysis & Hydrology",
+        location: "Arizona, United States",
+        lat: 36.1069,
+        lng: -112.1129,
+        zoom: 11,
+        overlayType: "buffer",
+        radius: 6500,
+        description: "Carved by the Colorado River, the Grand Canyon showcases dramatic topographic relief. From a single raster Digital Elevation Model (DEM), GIS algorithms derive slope, aspect, topographic wetness index, and flow accumulation networks using D8 or D-Infinity routing.",
+        tip: "Run 'Fill Sinks' on raw DEMs before computing Flow Direction so artificial depressions don't trap simulated watershed streams."
+      },
+      {
+        day: 10,
+        title: "The Geographic South Pole Marker",
+        category: "Polar Stereographic Projections",
+        location: "Amundsen–Scott Station, Antarctica",
+        lat: -90.0,
+        lng: 0.0,
+        zoom: 4,
+        overlayType: "crosshair",
+        description: "At 90°S, all meridians converge into a singularity and Web Mercator mathematically approaches infinity (cutting off at ±85.05°). Furthermore, the East Antarctic Ice Sheet carries the ceremonial pole marker roughly 10 meters every year toward the Weddell Sea!",
+        tip: "Use Antarctic Polar Stereographic (EPSG:3031) for high-latitude mapping south of 60°S."
+      },
+      {
+        day: 11,
+        title: "Caracol Maya LiDAR Discovery",
+        category: "Airborne LiDAR & Point Clouds",
+        location: "Chiquibul Forest, Belize",
+        lat: 16.7639,
+        lng: -89.1175,
+        zoom: 13,
+        overlayType: "buffer",
+        radius: 2200,
+        description: "Dense tropical canopy hid the sprawling Maya metropolis of Caracol for centuries. Airborne LiDAR pulses penetrate tiny gaps in leaves; by classifying 'last returns' as ground points, archaeologists stripped away the jungle digitally to reveal 200 sq km of terraces and causeways.",
+        tip: "Filter LAS/LAZ point clouds by Classification == 2 (Ground) to generate bare-earth Digital Terrain Models (DTMs)."
+      },
+      {
+        day: 12,
+        title: "Mount Taranaki's Perfect Circular Buffer",
+        category: "Spatial Buffering & Land Use",
+        location: "Taranaki Region, New Zealand",
+        lat: -39.2966,
+        lng: 174.0637,
+        zoom: 10,
+        overlayType: "buffer",
+        radius: 9656,
+        description: "One of Earth's sharpest land-cover boundaries visible from space: a near-perfect 6-mile (9.65 km) radius circle around Mount Taranaki's summit separates dark native podocarp forest inside Egmont National Park from bright green dairy pasture outside.",
+        tip: "This is a real-world 9,656-meter geodesic buffer enacted in 1881—and a classic Normalized Difference Vegetation Index (NDVI) case study."
+      },
+      {
+        day: 13,
+        title: "San Andreas Fault Offset at Wallace Creek",
+        category: "Tectonic Geodesy & InSAR",
+        location: "Carrizo Plain, California, USA",
+        lat: 35.2714,
+        lng: -119.8275,
+        zoom: 15,
+        overlayType: "meridian",
+        description: "Here, the stream channel of Wallace Creek makes a sharp 130-meter right-lateral jog directly across the San Andreas Fault. Synthetic Aperture Radar Interferometry (InSAR) measures millimeter-scale crustal deformation along this plate boundary between the Pacific and North American plates.",
+        tip: "Compare ascending and descending Sentinel-1 InSAR interferograms to decompose line-of-sight ground motion into vertical and east-west vectors."
+      },
+      {
+        day: 14,
+        title: "Roger Tomlinson & the Canada Geographic Information System",
+        category: "GIS History & Raster Overlay",
+        location: "Ottawa, Ontario, Canada",
+        lat: 45.4215,
+        lng: -75.6972,
+        zoom: 12,
+        overlayType: "buffer",
+        radius: 3000,
+        description: "In the early 1960s in Ottawa, geographer Roger Tomlinson—widely recognized as the 'Father of GIS'—designed the Canada Geographic Information System (CGIS) to inventory rural land capability, inventing digital map overlays, scan-line rasterization, and spatial indexing.",
+        tip: "Modern spatial indexes (R-Trees, Quadtrees, H3 hexagons) trace their lineage directly back to CGIS Morton-order spatial tiling."
+      },
+      {
+        day: 15,
+        title: "Svalbard Global Seed Vault",
+        category: "Arctic Spatial Infrastructure",
+        location: "Longyearbyen, Spitsbergen, Norway",
+        lat: 78.2357,
+        lng: 15.4914,
+        zoom: 13,
+        overlayType: "buffer",
+        radius: 1500,
+        description: "Tunneled 120 meters into Arctic sandstone permafrost at 78°N, the Seed Vault safeguards over 1.2 million crop seed samples. High-latitude ground stations nearby download polar-orbiting Earth observation satellite passes nearly every 100 minutes.",
+        tip: "Polar-orbiting satellites (like Landsat and Sentinel) pass near the poles on every orbit, giving high latitudes dense temporal revisit coverage."
+      },
+      {
+        day: 16,
+        title: "The International Date Line Zig-Zag",
+        category: "Timezones & Antimeridian Topology",
+        location: "Taveuni / Vanua Levu, Fiji",
+        lat: -16.8260,
+        lng: 180.0000,
+        zoom: 8,
+        overlayType: "meridian",
+        description: "Passing straight through Fiji's Taveuni island, the 180° meridian is where coordinates flip from +179.99°E to -179.99°W. In unsplit GIS datasets, polygons crossing 180° can accidentally wrap horizontally all the way across the entire world map!",
+        tip: "Use ST_ShiftLongitude() or split geometries at the 180° antimeridian before rendering global GeoJSON layers."
+      },
+      {
+        day: 17,
+        title: "Venice Lagoon & MOSE Tidal Barriers",
+        category: "Coastal LiDAR & Flood Modeling",
+        location: "Venice, Veneto, Italy",
+        lat: 45.4371,
+        lng: 12.3326,
+        zoom: 12,
+        overlayType: "buffer",
+        radius: 4000,
+        description: "Built across 118 islands in a shallow lagoon, Venice experiences both land subsidence and sea-level rise. Sub-centimeter airborne LiDAR and hydrodynamic 2D flood models forecast 'acqua alta' inundation street by street to trigger the MOSE mobile floodgates.",
+        tip: "High-accuracy vertical datums are essential for coastal flood modeling—a 15 cm vertical error can shift flood extents by entire city blocks."
+      },
+      {
+        day: 18,
+        title: "Ptolemy's Geographia & Alexandria",
+        category: "Ancient Cartography & Graticules",
+        location: "Alexandria, Egypt",
+        lat: 31.2001,
+        lng: 29.9187,
+        zoom: 12,
+        overlayType: "crosshair",
+        description: "Around 150 CE in Alexandria, Claudius Ptolemy compiled 'Geographia', listing ~8,000 places with latitude and longitude coordinates and introducing conic map projections—establishing the mathematical foundation for coordinate-driven mapping 1,800 years before computers.",
+        tip: "Ptolemy underestimated Earth's circumference by ~25%, which stretched Eurasia eastward on Renaissance maps."
+      },
+      {
+        day: 19,
+        title: "Istanbul: Transcontinental Network Routing",
+        category: "Graph Theory & Network Analysis",
+        location: "Bosphorus Strait, Istanbul, Turkey",
+        lat: 41.0422,
+        lng: 29.0083,
+        zoom: 12,
+        overlayType: "buffer",
+        radius: 3500,
+        description: "Spanning Europe and Asia across the Bosphorus Strait, Istanbul's bridges and subsea tunnels act as critical graph edges (bridges/cut-edges) in multimodal routing networks. Removing a single bridge dramatically alters Dijkstra and A* shortest-path isochrones.",
+        tip: "Model turn restrictions, bridge tolls, and elevation penalties as edge weights in pgRouting for realistic drive-time isochrones."
+      },
+      {
+        day: 20,
+        title: "Mauna Loa & Geodetic Vertical Datums",
+        category: "Volcanology & Gravity Models",
+        location: "Island of Hawaiʻi, USA",
+        lat: 19.4756,
+        lng: -155.6054,
+        zoom: 10,
+        overlayType: "buffer",
+        radius: 8500,
+        description: "Rising over 9,000 meters from the ocean floor, Mauna Loa's immense basalt mass locally bends Earth's gravity field—warping the geoid upward by tens of meters! Continuous GNSS stations and tiltmeters track magma chamber inflation in real time.",
+        tip: "Gravity anomalies caused by massive mountains mean 'level' (equipotential sea level) is actually bumpy, not a smooth ellipsoid."
+      },
+      {
+        day: 21,
+        title: "The Antipodes Islands",
+        category: "Spherical Geometry & Antipodal Points",
+        location: "Subantarctic New Zealand",
+        lat: -49.6900,
+        lng: 178.7700,
+        zoom: 10,
+        overlayType: "crosshair",
+        description: "Named for sitting nearly opposite Great Britain on the globe, the Antipodes Islands demonstrate spherical geometry: for any point (lat, lng), its exact antipode is (-lat, lng ± 180°). Only ~4% of Earth's land surface has land on its exact opposite side!",
+        tip: "Great-circle paths (orthodromes) represent the shortest distance between two points on a sphere and appear curved on Mercator maps."
+      },
+      {
+        day: 22,
+        title: "Richat Structure (Eye of the Sahara)",
+        category: "Geological Remote Sensing",
+        location: "Adrar Plateau, Mauritania",
+        lat: 21.1240,
+        lng: -11.4020,
+        zoom: 11,
+        overlayType: "buffer",
+        radius: 19000,
+        description: "Spanning 40 km in diameter, this deeply eroded geological dome was used as a visual landmark by early Gemini and Apollo astronauts from orbit. Short-Wave Infrared (SWIR) satellite bands highlight concentric quartzite ridges against surrounding desert sands.",
+        tip: "False-color SWIR composites (e.g., Sentinel-2 Bands 12-8A-4) excel at distinguishing lithology, mineral alteration, and soil moisture."
+      },
+      {
+        day: 23,
+        title: "Meades Ranch: Historic NAD27 Datum Origin",
+        category: "Triangulation & Horizontal Datums",
+        location: "Osborne County, Kansas, USA",
+        lat: 39.2241,
+        lng: -98.5418,
+        zoom: 13,
+        overlayType: "crosshair",
+        description: "Located near the geographic center of the contiguous United States, this modest bronze survey disk served as the fundamental origin point for the North American Datum of 1927 (NAD27)—anchoring tens of thousands of continental triangulation stations before satellite geodesy.",
+        tip: "NAD27 was a local-fit datum centered on Kansas; switching to satellite-centered NAD83 shifted coordinates by up to 100 meters on the coasts."
+      },
+      {
+        day: 24,
+        title: "Rovaniemi & the Arctic Circle (66°33′N)",
+        category: "Solar Geometry & Axial Tilt",
+        location: "Lapland, Finland",
+        lat: 66.5436,
+        lng: 25.8472,
+        zoom: 12,
+        overlayType: "meridian",
+        description: "Happy Christmas Eve! The Arctic Circle marks the southernmost latitude where the sun stays continuously below the horizon on the December winter solstice—directly governed by Earth's ~23.44° axial obliquity. Because Earth's tilt slowly nutates, the true Arctic Circle drifts ~14.5 meters north each year!",
+        tip: "GIS solar radiation tools use latitude, DEM slope/aspect, and day-of-year solar declination to model shadows and PV potential."
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & DATE-LOCK LOGIC
+    // =========================================================================
+    const STORAGE_KEY = "gis_advent_discovered_v1";
+    let discoveredDays = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+    let activeDay = 1;
+    let unlockAll = false;
+    let currentBasemap = "osm";
+
+    // Determine max naturally unlocked day based on system date
+    function getNaturalMaxDay() {
+      const now = new Date();
+      const month = now.getMonth(); // 0 = Jan, 11 = Dec
+      const date = now.getDate();
+      if (month === 11) {
+        return Math.min(24, Math.max(1, date));
+      }
+      // Outside December, default to Day 1 unlocked (users can toggle "Unlock All")
+      return 1;
+    }
+
+    function isDayUnlocked(dayNum) {
+      if (unlockAll) return true;
+      return dayNum <= getNaturalMaxDay();
+    }
+
+    function saveProgress() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...discoveredDays]));
+      updateProgressUI();
+    }
+
+    function updateProgressUI() {
+      const count = discoveredDays.size;
+      document.getElementById("progressText").textContent = `${count}/24`;
+      document.getElementById("progressBar").style.width = `${(count / 24) * 100}%`;
+    }
+
+    // =========================================================================
+    // 3. TOAST MESSAGE HELPER (No alert())
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(message, isWarning = true) {
+      const banner = document.getElementById("toastBanner");
+      const msgEl = document.getElementById("toastMessage");
+      const iconEl = document.getElementById("toastIcon");
+
+      msgEl.textContent = message;
+      iconEl.className = isWarning ? "text-amber-400" : "text-emerald-400";
+
+      banner.classList.remove("translate-y-20", "opacity-0", "pointer-events-none");
+      banner.classList.add("translate-y-0", "opacity-100");
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add("translate-y-20", "opacity-0", "pointer-events-none");
+        banner.classList.remove("translate-y-0", "opacity-100");
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 4. LEAFLET MAP INITIALIZATION & CUSTOM OVERLAYS (WITH SAFE FALLBACK)
+    // =========================================================================
+    let map = null;
+    let basemapLayers = {};
+    let activeOverlayGroup = null;
+    let leafletReady = false;
+
+    function formatLatLng(lat, lng) {
+      const latDir = lat >= 0 ? "N" : "S";
+      const lngDir = lng >= 0 ? "E" : "W";
+      return `${Math.abs(lat).toFixed(4)}° ${latDir}, ${Math.abs(lng).toFixed(4)}° ${lngDir}`;
+    }
+
+    function renderFallbackGraticule(dayObj) {
+      const mapEl = document.getElementById("map");
+      if (!mapEl) return;
+
+      // Compute slippy-map tile coordinates around dayObj.lat / dayObj.lng
+      const z = Math.min(16, Math.max(2, dayObj.zoom || 8));
+      const n = Math.pow(2, z);
+      const latRad = (dayObj.lat * Math.PI) / 180;
+      const xExact = ((dayObj.lng + 180) / 360) * n;
+      const yExact = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+      const xTile = Math.floor(xExact);
+      const yTile = Math.floor(yExact);
+      const offsetX = (xExact - xTile) * 256;
+      const offsetY = (yExact - yTile) * 256;
+
+      // Build a 3x3 OpenStreetMap tile mosaic centered on the exact target coordinate
+      let tilesHtml = "";
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const tx = (((xTile + dx) % n) + n) % n;
+          const ty = yTile + dy;
+          if (ty >= 0 && ty < n) {
+            const url = `https://tile.openstreetmap.fr/osmfr/${z}/${tx}/${ty}.png`;
+            const filter = currentBasemap === "dark" ? "filter:invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);" : "";
+            tilesHtml += `<img src="${url}" referrerpolicy="strict-origin-when-cross-origin" alt="" style="${filter}position:absolute;left:${dx * 256}px;top:${dy * 256}px;width:256px;height:256px;max-width:none;" />`;
+          }
+        }
+      }
+
+      mapEl.innerHTML = `
+        <div class="w-full h-full relative overflow-hidden bg-slate-950 select-none">
+          <div style="position:absolute;left:50%;top:50%;transform:translate(${-offsetX}px, ${-offsetY}px);opacity:0.9;">
+            ${tilesHtml}
+          </div>
+          <div class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
+            <div class="relative flex items-center justify-center">
+              <span class="w-24 h-24 rounded-full border border-sky-400/70 bg-sky-400/10 animate-ping absolute"></span>
+              <span class="w-4 h-4 rounded-full bg-amber-400 border-2 border-white shadow-lg"></span>
+            </div>
+            <div class="mt-3 px-3 py-1 rounded-full bg-slate-950/90 border border-slate-700 font-mono-geo text-xs text-sky-300 shadow-lg">
+              ${dayObj.location} • ${formatLatLng(dayObj.lat, dayObj.lng)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function initMap() {
+      if (typeof window.L === "undefined") {
+        leafletReady = false;
+        renderFallbackGraticule(GIS_DAYS[0]);
+        return;
+      }
+
+      try {
+        map = L.map("map", {
+          center: [0, 0],
+          zoom: 4,
+          zoomControl: true,
+          worldCopyJump: true
+        });
+
+        // Basemap tile providers (no API key needed).
+        // Sandboxed previews send no Referer, so tile.openstreetmap.org can refuse them.
+        // Each street layer therefore walks down a chain of keyless OSM-based servers
+        // until one actually delivers tiles.
+        const osmAttr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+        const tileChain = [
+          { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", sub: "", attr: osmAttr },
+          { url: "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", sub: "abc", attr: osmAttr + ' &copy; OSM France' },
+          { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", sub: "", attr: "Tiles &copy; Esri" }
+        ];
+        function makeStreetLayer(extra) {
+          let idx = 0, errors = 0, loaded = false;
+          const layer = L.tileLayer(tileChain[0].url, Object.assign({
+            attribution: tileChain[0].attr,
+            maxZoom: 19,
+            subdomains: "abc"
+          }, extra || {}));
+          layer.on("tileload", () => { loaded = true; });
+          layer.on("tileerror", () => {
+            errors++;
+            if (!loaded && errors >= 3 && idx < tileChain.length - 1) {
+              idx++; errors = 0;
+              console.warn("Basemap tiles blocked, switching to", tileChain[idx].url);
+              layer.setUrl(tileChain[idx].url);
+              if (map && map.attributionControl) {
+                map.attributionControl.removeAttribution(layer.options.attribution);
+                layer.options.attribution = tileChain[idx].attr;
+                map.attributionControl.addAttribution(tileChain[idx].attr);
+              }
+            }
+          });
+          return layer;
+        }
+        basemapLayers = {
+          osm: makeStreetLayer(),
+          // Dark mode: same tiles inverted with a CSS filter (see .osm-dark-tiles)
+          dark: makeStreetLayer({ className: "osm-dark-tiles" }),
+          satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+            attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics",
+            maxZoom: 18
+          })
+        };
+
+        basemapLayers[currentBasemap].addTo(map);
+        activeOverlayGroup = L.layerGroup().addTo(map);
+        leafletReady = true;
+
+        // Track cursor coordinates
+        map.on("mousemove", (e) => {
+          const wrappedLng = ((e.latlng.lng + 540) % 360) - 180;
+          document.getElementById("cursorCoords").textContent = formatLatLng(e.latlng.lat, wrappedLng);
+        });
+      } catch (err) {
+        console.warn("Leaflet init fallback triggered:", err);
+        leafletReady = false;
+        renderFallbackGraticule(GIS_DAYS[0]);
+      }
+    }
+
+    function updateMapForDay(dayObj, animate = true) {
+      if (!leafletReady || !map) {
+        renderFallbackGraticule(dayObj);
+        return;
+      }
+
+      activeOverlayGroup.clearLayers();
+
+      // Custom pulsing survey pin
+      const surveyIcon = L.divIcon({
+        className: "",
+        html: `<div class="survey-pin"><div class="survey-pin-ring"></div><div class="survey-pin-core"></div></div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+
+      const marker = L.marker([dayObj.lat, dayObj.lng], { icon: surveyIcon });
+      marker.bindTooltip(`<b>Day ${String(dayObj.day).padStart(2, "0")}:</b> ${dayObj.title}`, {
+        direction: "top",
+        offset: [0, -10]
+      });
+      activeOverlayGroup.addLayer(marker);
+
+      // Draw thematic spatial geometry overlays
+      if (dayObj.overlayType === "buffer" && dayObj.radius) {
+        L.circle([dayObj.lat, dayObj.lng], {
+          radius: dayObj.radius,
+          color: "#38bdf8",
+          weight: 1.5,
+          fillColor: "#0ea5e9",
+          fillOpacity: 0.14,
+          dashArray: "5, 5"
+        }).addTo(activeOverlayGroup);
+      } else if (dayObj.overlayType === "meridian") {
+        if (dayObj.day === 24) {
+          // Arctic Circle parallel line
+          L.polyline(
+            [[66.5636, dayObj.lng - 30], [66.5636, dayObj.lng + 30]],
+            { color: "#f59e0b", weight: 2, dashArray: "6, 6" }
+          ).addTo(activeOverlayGroup);
+        } else {
+          // Meridian / fault line
+          L.polyline(
+            [[dayObj.lat - 15, dayObj.lng], [dayObj.lat + 15, dayObj.lng]],
+            { color: "#f59e0b", weight: 2, dashArray: "6, 6" }
+          ).addTo(activeOverlayGroup);
+        }
+      } else if (dayObj.overlayType === "crosshair") {
+        L.polyline(
+          [[dayObj.lat, dayObj.lng - 25], [dayObj.lat, dayObj.lng + 25]],
+          { color: "#38bdf8", weight: 1.2, dashArray: "4, 4", opacity: 0.7 }
+        ).addTo(activeOverlayGroup);
+        L.polyline(
+          [[Math.max(-85, dayObj.lat - 25), dayObj.lng], [Math.min(85, dayObj.lat + 25), dayObj.lng]],
+          { color: "#38bdf8", weight: 1.2, dashArray: "4, 4", opacity: 0.7 }
+        ).addTo(activeOverlayGroup);
+      }
+
+      if (animate) {
+        map.flyTo([dayObj.lat, dayObj.lng], dayObj.zoom, {
+          duration: 1.35,
+          easeLinearity: 0.25
+        });
+      } else {
+        map.setView([dayObj.lat, dayObj.lng], dayObj.zoom);
+      }
+    }
+
+    // =========================================================================
+    // 5. CALENDAR GRID & DETAIL PANEL RENDERING
+    // =========================================================================
+    function renderCalendarGrid() {
+      const grid = document.getElementById("calendarGrid");
+      grid.innerHTML = "";
+
+      GIS_DAYS.forEach((item) => {
+        const unlocked = isDayUnlocked(item.day);
+        const discovered = discoveredDays.has(item.day);
+        const isActive = item.day === activeDay;
+        const dayStr = String(item.day).padStart(2, "0");
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = [
+          "door-card relative text-left p-3 rounded-xl border flex flex-col justify-between min-h-[96px] sm:min-h-[104px] focus:outline-none",
+          isActive ? "door-active" : "",
+          unlocked
+            ? discovered
+              ? "bg-slate-900/90 border-sky-500/40 hover:border-sky-400"
+              : "bg-slate-900/75 border-slate-700/90 hover:border-sky-400/70"
+            : "bg-slate-950/60 border-slate-800/70 opacity-65 hover:opacity-80 cursor-not-allowed"
+        ].join(" ");
+
+        // Top row: Day number + status icon
+        const statusBadge = !unlocked
+          ? `<span class="text-slate-500" title="Locked"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>`
+          : discovered
+          ? `<span class="text-emerald-400" title="Surveyed"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>`
+          : `<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse" title="Ready to Open"></span>`;
+
+        // Middle preview: Title if discovered, otherwise coordinate teaser
+        const middleText = discovered
+          ? `<div class="text-[11px] font-semibold text-slate-100 line-clamp-2 leading-snug mt-1">${item.title}</div>`
+          : `<div class="text-[10px] font-mono-geo text-sky-400/90 mt-1">${unlocked ? "CLICK TO SURVEY" : "DEC " + dayStr}</div>`;
+
+        // Bottom coordinate snippet
+        const coordSnippet = `${Math.abs(item.lat).toFixed(2)}°${item.lat >= 0 ? "N" : "S"} ${Math.abs(item.lng).toFixed(2)}°${item.lng >= 0 ? "E" : "W"}`;
+
+        btn.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <span class="font-mono-geo text-sm sm:text-base font-bold ${isActive ? "text-amber-400" : unlocked ? "text-white" : "text-slate-500"}">
+              ${dayStr}
+            </span>
+            ${statusBadge}
+          </div>
+          ${middleText}
+          <div class="flex items-center justify-between w-full mt-2 pt-1.5 border-t border-slate-800/70">
+            <span class="text-[9px] font-mono-geo text-slate-400 truncate">${coordSnippet}</span>
+            ${item.day === 24 ? `<span class="text-[10px]">❄️</span>` : ""}
+          </div>
+        `;
+
+        btn.addEventListener("click", () => selectDay(item.day));
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectDay(dayNum, animateMap = true) {
+      if (!isDayUnlocked(dayNum)) {
+        showToast(`Day ${String(dayNum).padStart(2, "0")} opens on December ${dayNum}! Toggle "Unlock All" in the header to preview early.`);
+        return;
+      }
+
+      const dayObj = GIS_DAYS.find((d) => d.day === dayNum);
+      if (!dayObj) return;
+
+      activeDay = dayNum;
+      discoveredDays.add(dayNum);
+      saveProgress();
+
+      // Update detail panel UI
+      document.getElementById("detailDayBadge").textContent = `DAY ${String(dayObj.day).padStart(2, "0")}`;
+      document.getElementById("detailCategory").textContent = dayObj.category;
+      document.getElementById("detailTitle").textContent = dayObj.title;
+      document.getElementById("detailLocation").textContent = dayObj.location;
+      document.getElementById("detailDescription").textContent = dayObj.description;
+      document.getElementById("detailTip").textContent = dayObj.tip;
+
+      const formatted = formatLatLng(dayObj.lat, dayObj.lng);
+      document.getElementById("activeCoordsBadge").textContent = formatted;
+      document.getElementById("activeCategoryBadge").textContent = dayObj.category;
+      document.getElementById("cursorCoords").textContent = formatted;
+
+      // Update prev/next button states
+      document.getElementById("prevDayBtn").disabled = dayNum <= 1;
+      document.getElementById("prevDayBtn").classList.toggle("opacity-40", dayNum <= 1);
+      document.getElementById("nextDayBtn").disabled = dayNum >= 24;
+      document.getElementById("nextDayBtn").classList.toggle("opacity-40", dayNum >= 24);
+
+      renderCalendarGrid();
+      updateMapForDay(dayObj, animateMap);
+    }
+
+    function updateDateHeaderUI() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      const maxNatural = getNaturalMaxDay();
+      const label = document.getElementById("dateStatusLabel");
+      const badge = document.getElementById("modeBadge");
+
+      if (unlockAll) {
+        label.textContent = `${dateStr} • All 24 Days Unlocked`;
+        badge.textContent = "PREVIEW: ALL OPEN";
+        badge.className = "text-[11px] font-mono-geo px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";
+      } else {
+        label.textContent = `${dateStr} • Days 1–${maxNatural} Unlocked`;
+        badge.textContent = "DATE LOCK: ACTIVE";
+        badge.className = "text-[11px] font-mono-geo px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20";
+      }
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS & BOOTSTRAP (WITH DYNAMIC LEAFLET FALLBACK LOADER)
+    // =========================================================================
+    function loadLeafletWithFallback(callback) {
+      if (typeof window.L !== "undefined") {
+        callback();
+        return;
+      }
+      const cdnUrls = [
+        "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js",
+        "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+      ];
+      let idx = 0;
+
+      function tryNext() {
+        if (typeof window.L !== "undefined" || idx >= cdnUrls.length) {
+          callback();
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = cdnUrls[idx++];
+        script.onload = () => callback();
+        script.onerror = () => tryNext();
+        document.head.appendChild(script);
+      }
+
+      tryNext();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      // Basemap switcher buttons
+      document.querySelectorAll(".basemap-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const selected = btn.dataset.basemap;
+          if (!selected || selected === currentBasemap) return;
+
+          if (leafletReady && map && basemapLayers[selected]) {
+            map.removeLayer(basemapLayers[currentBasemap]);
+            basemapLayers[selected].addTo(map);
+          }
+          currentBasemap = selected;
+
+          if (!leafletReady) {
+            const currentObj = GIS_DAYS.find((d) => d.day === activeDay) || GIS_DAYS[0];
+            renderFallbackGraticule(currentObj);
+          }
+
+          document.querySelectorAll(".basemap-btn").forEach((b) => {
+            if (b.dataset.basemap === selected) {
+              b.className = "basemap-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 transition";
+            } else {
+              b.className = "basemap-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition";
+            }
+          });
+        });
+      });
+
+      // Unlock All toggle
+      const unlockToggle = document.getElementById("unlockAllToggle");
+      unlockToggle.addEventListener("change", (e) => {
+        unlockAll = e.target.checked;
+        updateDateHeaderUI();
+        renderCalendarGrid();
+        if (unlockAll) {
+          showToast("All 24 GIS Advent doors unlocked for exploration!", false);
+        }
+      });
+
+      // Reset progress button
+      document.getElementById("resetProgressBtn").addEventListener("click", () => {
+        discoveredDays.clear();
+        discoveredDays.add(activeDay);
+        saveProgress();
+        renderCalendarGrid();
+        showToast("Discovered progress has been reset.", false);
+      });
+
+      // Copy Coordinates button (uses execCommand for iframe compatibility)
+      document.getElementById("copyCoordsBtn").addEventListener("click", () => {
+        const dayObj = GIS_DAYS.find((d) => d.day === activeDay);
+        if (!dayObj) return;
+        const textToCopy = `${dayObj.lat.toFixed(6)}, ${dayObj.lng.toFixed(6)}`;
+
+        const tempInput = document.createElement("textarea");
+        tempInput.value = textToCopy;
+        tempInput.style.position = "fixed";
+        tempInput.style.opacity = "0";
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        try {
+          document.execCommand("copy");
+          showToast(`Copied WGS 84 coordinates: ${textToCopy}`, false);
+        } catch (err) {
+          showToast("Unable to copy coordinates in this browser.", true);
+        }
+        document.body.removeChild(tempInput);
+      });
+
+      // Previous / Next / Re-center buttons
+      document.getElementById("prevDayBtn").addEventListener("click", () => {
+        if (activeDay > 1) selectDay(activeDay - 1);
+      });
+
+      document.getElementById("nextDayBtn").addEventListener("click", () => {
+        if (activeDay < 24) selectDay(activeDay + 1);
+      });
+
+      document.getElementById("recenterMapBtn").addEventListener("click", () => {
+        const dayObj = GIS_DAYS.find((d) => d.day === activeDay);
+        if (dayObj) updateMapForDay(dayObj, true);
+      });
+
+      // Load Leaflet safely and bootstrap the initial view
+      loadLeafletWithFallback(() => {
+        initMap();
+        updateDateHeaderUI();
+        updateProgressUI();
+        selectDay(1, false);
+      });
+    });
+  </script>
+</body>
+</html>
