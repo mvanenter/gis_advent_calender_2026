@@ -165,18 +165,6 @@
           </div>
         </div>
 
-        <!-- Unlock All / Preview Mode Toggle -->
-        <label class="flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition select-none">
-          <input type="checkbox" id="unlockAllToggle" class="sr-only peer" />
-          <div class="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-4 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-amber-500"></div>
-          <span class="text-xs font-medium text-slate-300 flex items-center gap-1">
-            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
-            </svg>
-            Unlock All
-          </span>
-        </label>
-
         <!-- Reset Progress Button -->
         <button id="resetProgressBtn" title="Reset Discovered Days" class="p-2 rounded-lg bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200 transition">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -668,15 +656,17 @@
     let unlockAll = false;
     let currentBasemap = "osm";
 
-    // Determine max naturally unlocked day based on system date
+    // Max unlocked day, based on the visitor's own local date (their time zone)
+    const CALENDAR_YEAR = 2026;
     function getNaturalMaxDay() {
-      const now = new Date();
+      const now = new Date(); // local time of the visitor's device
+      const year = now.getFullYear();
       const month = now.getMonth(); // 0 = Jan, 11 = Dec
       const date = now.getDate();
-      if (month === 11) {
+      if (year > CALENDAR_YEAR) return 24;
+      if (year === CALENDAR_YEAR && month === 11) {
         return Math.min(24, Math.max(1, date));
       }
-      // Outside December, default to Day 1 unlocked (users can toggle "Unlock All")
       return 1;
     }
 
@@ -992,7 +982,7 @@
 
     function selectDay(dayNum, animateMap = true) {
       if (!isDayUnlocked(dayNum)) {
-        showToast(`Day ${String(dayNum).padStart(2, "0")} opens on December ${dayNum}! Toggle "Unlock All" in the header to preview early.`);
+        showToast(`Day ${String(dayNum).padStart(2, "0")} opens on December ${dayNum}!`);
         return;
       }
 
@@ -1104,7 +1094,7 @@
 
       // Unlock All toggle
       const unlockToggle = document.getElementById("unlockAllToggle");
-      unlockToggle.addEventListener("change", (e) => {
+      if (unlockToggle) unlockToggle.addEventListener("change", (e) => {
         unlockAll = e.target.checked;
         updateDateHeaderUI();
         renderCalendarGrid();
@@ -1112,6 +1102,19 @@
           showToast("All 24 GIS Advent doors unlocked for exploration!", false);
         }
       });
+
+      // Re-check the local date so new doors open without a page reload
+      let lastMaxDay = getNaturalMaxDay();
+      const refreshDoors = () => {
+        const now = getNaturalMaxDay();
+        if (now !== lastMaxDay) {
+          lastMaxDay = now;
+          updateDateHeaderUI();
+          renderCalendarGrid();
+        }
+      };
+      setInterval(refreshDoors, 60000);
+      document.addEventListener("visibilitychange", refreshDoors);
 
       // Reset progress button
       document.getElementById("resetProgressBtn").addEventListener("click", () => {
